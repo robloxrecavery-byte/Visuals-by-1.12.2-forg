@@ -29,32 +29,29 @@ public class AutoEat {
             int foodSlot = findFoodInHotbar(player);
             
             if (foodSlot != -1) {
-                // Если еда найдена, переключаемся на неё
                 if (oldSlot == -1) {
                     oldSlot = player.inventory.currentItem;
                 }
                 
-                // Если мы не на этом слоте, переключаемся
                 if (player.inventory.currentItem != foodSlot) {
                     player.inventory.currentItem = foodSlot;
                 }
 
-                // Зажимаем кнопку "Использовать предмет" (ПКМ)
-                mc.gameSettings.keyBindUseItem.setPressed(true);
+                // ИСПРАВЛЕНО: Используем правильный метод нажатия
+                net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindUseItem.getKeyCode(), true);
                 
-                // Считаем тики, чтобы не сломать анимацию
                 eatTicks++;
-                if (eatTicks >= 32) { // Примерно 1.6 секунды (время поедания)
+                if (eatTicks >= 32) {
                     eatTicks = 0;
                 }
             } else {
-                // Если еды нет, отпускаем кнопку
-                mc.gameSettings.keyBindUseItem.setPressed(false);
+                // ИСПРАВЛЕНО: Отпускаем кнопку
+                net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindUseItem.getKeyCode(), false);
                 restoreSlot(player);
             }
         } else {
-            // Если здоровье в норме, отпускаем кнопку и возвращаем слот
-            mc.gameSettings.keyBindUseItem.setPressed(false);
+            // ИСПРАВЛЕНО: Отпускаем кнопку
+            net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindUseItem.getKeyCode(), false);
             restoreSlot(player);
         }
     }
@@ -76,4 +73,4 @@ public class AutoEat {
             eatTicks = 0;
         }
     }
-  }
+                }
