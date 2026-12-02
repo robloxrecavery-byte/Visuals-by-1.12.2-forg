@@ -3,9 +3,6 @@ package com.teamvisuals.visuals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.renderer.OpenGlHelper;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 import java.io.IOException;
@@ -31,20 +28,12 @@ public class VisualsMenu extends GuiScreen {
     
     @Override
     public void initGui() {
-        if (OpenGlHelper.shadersSupported && mc.getRenderViewEntity() instanceof EntityPlayer) {
-            if (mc.entityRenderer.theShaderGroup != null) {
-                mc.entityRenderer.theShaderGroup.deleteShaderGroup();
-            }
-            mc.entityRenderer.loadShader(new ResourceLocation("shaders/post/blur.json"));
-        }
+        // Размытие убрано для совместимости с 1.12.2
     }
 
     @Override
     public void onGuiClosed() {
-        if (mc.entityRenderer.theShaderGroup != null) {
-            mc.entityRenderer.theShaderGroup.deleteShaderGroup();
-            mc.entityRenderer.theShaderGroup = null;
-        }
+        // Размытие убрано для совместимости с 1.12.2
     }
 
     @Override
@@ -77,9 +66,9 @@ public class VisualsMenu extends GuiScreen {
         int contentX = menuX + tabPanelWidth + 20;
         int contentY = menuY + 20;
         
-        // Обрезаем область отрисовки, чтобы контент не вылезал за пределы меню
+        // Обрезаем область отрисовки
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor((contentX) * 2, (mc.displayHeight - (contentY + visibleHeight) * 2), 360 * 2, visibleHeight * 2);
+        GL11.glScissor((contentX) * 2, (Minecraft.getMinecraft().displayHeight - (contentY + visibleHeight) * 2), 360 * 2, visibleHeight * 2);
 
         // Отрисовка вкладок с учетом скролла
         int scrolledY = contentY - (int)scrollOffset;
@@ -325,4 +314,4 @@ public class VisualsMenu extends GuiScreen {
 
     @Override
     public boolean doesGuiPauseGame() { return false; }
-                }
+                     }
