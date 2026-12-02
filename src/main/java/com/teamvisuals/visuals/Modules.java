@@ -24,7 +24,7 @@ public class Modules {
         if (event.phase != TickEvent.Phase.END || !VisualsMod.killAuraEnabled || event.player != mc.player) return;
         if (mc.player.fallDistance > 0.15f) return;
         for (EntityPlayer player : mc.world.playerEntities) {
-            if (player != mc.player && player.getDistanceToEntity(mc.player) < 3.5) {
+            if (player != mc.player && mc.player.getDistance(player) < 3.5f) {
                 if (mc.player.getCooledAttackStrength(2) == 1) {
                     mc.playerController.attackEntity(mc.player, player);
                     mc.player.swingArm(EnumHand.MAIN_HAND);
@@ -48,7 +48,7 @@ public class Modules {
         if (event.phase != TickEvent.Phase.END || !VisualsMod.aimbotEnabled || mc.world == null || mc.player == null) return;
         for (EntityPlayer entPlayer : mc.world.playerEntities) {
             if (entPlayer == mc.player || entPlayer.isInvisible()) continue;
-            if (mc.player.getDistanceToEntity(entPlayer) < 3F && mc.player.canEntityBeSeen(entPlayer)) {
+            if (mc.player.getDistance(entPlayer) < 3F && mc.player.canEntityBeSeen(entPlayer)) {
                 float[] rot = getRotations(entPlayer);
                 mc.player.rotationYaw = rot[0];
                 mc.player.rotationPitch = rot[1] + 1.0F;
@@ -151,14 +151,16 @@ public class Modules {
     public void onInvWalk(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !VisualsMod.invWalkEnabled || mc.currentScreen == null) return;
         if (mc.currentScreen instanceof net.minecraft.client.gui.GuiChat) return;
-        mc.gameSettings.keyBindForward.pressed = Keyboard.isKeyDown(mc.gameSettings.keyBindForward.getKeyCode());
-        mc.gameSettings.keyBindBack.pressed = Keyboard.isKeyDown(mc.gameSettings.keyBindBack.getKeyCode());
-        mc.gameSettings.keyBindLeft.pressed = Keyboard.isKeyDown(mc.gameSettings.keyBindLeft.getKeyCode());
-        mc.gameSettings.keyBindRight.pressed = Keyboard.isKeyDown(mc.gameSettings.keyBindRight.getKeyCode());
-        mc.gameSettings.keyBindJump.pressed = Keyboard.isKeyDown(mc.gameSettings.keyBindJump.getKeyCode());
+        
+        // Используем правильный метод для 1.12.2
+        net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindForward.getKeyCode(), Keyboard.isKeyDown(mc.gameSettings.keyBindForward.getKeyCode()));
+        net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindBack.getKeyCode(), Keyboard.isKeyDown(mc.gameSettings.keyBindBack.getKeyCode()));
+        net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindLeft.getKeyCode(), Keyboard.isKeyDown(mc.gameSettings.keyBindLeft.getKeyCode()));
+        net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindRight.getKeyCode(), Keyboard.isKeyDown(mc.gameSettings.keyBindRight.getKeyCode()));
+        net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindJump.getKeyCode(), Keyboard.isKeyDown(mc.gameSettings.keyBindJump.getKeyCode()));
     }
 
-    // ================= 3. ВСЯКИЙ МУСОР (если надо) =================
+    // ================= 3. ВСЯКИЙ МУСОР =================
     @SubscribeEvent
     public void onAntiBot(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !VisualsMod.antiBotEnabled || mc.world == null) return;
@@ -189,4 +191,4 @@ public class Modules {
             mc.player.rotationPitch + MathHelper.wrapDegrees(pitch - mc.player.rotationPitch)
         };
     }
-            }
+    }
