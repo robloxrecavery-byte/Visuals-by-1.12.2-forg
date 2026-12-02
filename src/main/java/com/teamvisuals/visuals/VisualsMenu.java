@@ -6,8 +6,7 @@ import java.io.IOException;
 
 public class VisualsMenu extends GuiScreen {
     
-    private int currentTab = 0; 
-    private final String[] tabs = {"RENDER", "HUD", "PLAYER"};
+    // Больше не нужно currentTab, так как все колонки видны сразу
     
     private boolean blockEspExpanded = false;
     private boolean espExpanded = false;
@@ -21,92 +20,95 @@ public class VisualsMenu extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         this.drawDefaultBackground();
-        drawGradientRect(0, 0, this.width, this.height, 0x80001133, 0x80003344);
-
+        
+        // Центр экрана
         int centerX = this.width / 2;
         int centerY = this.height / 2;
-        int menuWidth = 500;
-        int menuHeight = 300;
-        int menuX = centerX - menuWidth / 2;
-        int menuY = centerY - menuHeight / 2;
 
-        Gui.drawRect(menuX, menuY, menuX + menuWidth, menuY + menuHeight, 0xEE0A0A14);
+        // Рисуем 3 колонки
+        int startX = centerX - 240; // Сдвиг влево, чтобы 3 колонки влезли
+        int startY = centerY - 150;
+        int colWidth = 150;
+        int colSpacing = 160;
+
+        // Колонка 1: RENDER
+        drawColumn(startX, startY, colWidth, "RENDER", 0xFF00BFFF);
+        int rx = startX + 5;
+        int ry = startY + 20;
         
-        int tabWidth = menuWidth / tabs.length;
-        for (int i = 0; i < tabs.length; i++) {
-            int tabX = menuX + (i * tabWidth);
-            boolean isHovered = mouseX >= tabX && mouseX <= tabX + tabWidth && mouseY >= menuY - 20 && mouseY <= menuY;
-            int tabColor = (currentTab == i) ? 0xFF00BFFF : (isHovered ? 0xFF0055AA : 0xFF111122);
-            Gui.drawRect(tabX, menuY - 20, tabX + tabWidth - 2, menuY, tabColor);
-            this.drawCenteredString(this.fontRenderer, tabs[i], tabX + tabWidth / 2, menuY - 15, 0xFFFFFF);
+        drawButton(rx, ry, colWidth - 10, "Block ESP: " + (VisualsMod.blockEspEnabled ? "ON" : "OFF"), VisualsMod.blockEspEnabled, mouseX, mouseY);
+        if (blockEspExpanded) {
+            drawSubButton(rx + 5, ry + 25, colWidth - 20, "Color: " + getEspColorName(), mouseX, mouseY);
+            ry += 20;
         }
+        ry += 30;
 
-        int contentX = menuX + 20;
-        int contentY = menuY + 20;
+        drawButton(rx, ry, colWidth - 10, "Player ESP: " + (VisualsMod.espEnabled ? "ON" : "OFF"), VisualsMod.espEnabled, mouseX, mouseY);
+        if (espExpanded) {
+            drawSubButton(rx + 5, ry + 25, colWidth - 20, "Players: " + (VisualsMod.espPlayers ? "ON" : "OFF"), mouseX, mouseY);
+            drawSubButton(rx + 5, ry + 50, colWidth - 20, "Mobs: " + (VisualsMod.espMobs ? "ON" : "OFF"), mouseX, mouseY);
+            ry += 40;
+        }
+        ry += 30;
+
+        drawButton(rx, ry, colWidth - 10, "Tracers: " + (VisualsMod.tracersEnabled ? "ON" : "OFF"), VisualsMod.tracersEnabled, mouseX, mouseY);
+        if (tracerExpanded) {
+            drawSubButton(rx + 5, ry + 25, colWidth - 20, "Players: " + (VisualsMod.tracersPlayers ? "ON" : "OFF"), mouseX, mouseY);
+            drawSubButton(rx + 5, ry + 50, colWidth - 20, "Mobs: " + (VisualsMod.tracersMobs ? "ON" : "OFF"), mouseX, mouseY);
+            ry += 40;
+        }
+        ry += 30;
         
-        if (currentTab == 0) drawRenderTab(contentX, contentY, mouseX, mouseY);
-        else if (currentTab == 1) drawHudTab(contentX, contentY, mouseX, mouseY);
-        else if (currentTab == 2) drawPlayerTab(contentX, contentY, mouseX, mouseY);
+        drawButton(rx, ry, colWidth - 10, "FullBright: " + (VisualsMod.fullBrightEnabled ? "ON" : "OFF"), VisualsMod.fullBrightEnabled, mouseX, mouseY);
 
-        drawCenteredString(this.fontRenderer, "VK: vk.com/kriferteam | Топ ХВХ", centerX, menuY + menuHeight - 15, 0x00FFCC);
+        // Колонка 2: HUD
+        int hx = startX + colSpacing;
+        drawColumn(hx, startY, colWidth, "HUD", 0xFF00BFFF);
+        drawButton(hx + 5, startY + 20, colWidth - 10, "Target HUD: " + (VisualsMod.targetHudEnabled ? "ON" : "OFF"), VisualsMod.targetHudEnabled, mouseX, mouseY);
+
+        // Колонка 3: PLAYER
+        int px = startX + colSpacing * 2;
+        drawColumn(px, startY, colWidth, "PLAYER", 0xFF00BFFF);
+        int py = startY + 20;
+        
+        drawButton(px + 5, py, colWidth - 10, "TriggerBot: " + (VisualsMod.triggerBotEnabled ? "ON" : "OFF"), VisualsMod.triggerBotEnabled, mouseX, mouseY);
+        if (triggerBotExpanded) {
+            drawSubButton(px + 10, py + 25, colWidth - 20, "Mode: Crit Only", mouseX, mouseY);
+            py += 20;
+        }
+        py += 30;
+
+        drawButton(px + 5, py, colWidth - 10, "Velocity: " + (VisualsMod.velocityEnabled ? "ON" : "OFF"), VisualsMod.velocityEnabled, mouseX, mouseY);
+        if (velocityExpanded) {
+            drawSubButton(px + 10, py + 25, colWidth - 20, "Horizontal: 0.0", mouseX, mouseY);
+            py += 20;
+        }
+        py += 30;
+
+        drawButton(px + 5, py, colWidth - 10, "Auto Armor: " + (VisualsMod.autoArmorEnabled ? "ON" : "OFF"), VisualsMod.autoArmorEnabled, mouseX, mouseY);
+        py += 30;
+        drawButton(px + 5, py, colWidth - 10, "Legit Strafe: " + (VisualsMod.legitStrafeEnabled ? "ON" : "OFF"), VisualsMod.legitStrafeEnabled, mouseX, mouseY);
+
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
-    private void drawRenderTab(int x, int y, int mouseX, int mouseY) {
-        drawCenteredString(this.fontRenderer, "Visual Settings", x + 200, y, 0x00BFFF);
-        
-        drawHeaderButton(x, y + 20, "Block ESP: " + (VisualsMod.blockEspEnabled ? "ON" : "OFF"), VisualsMod.blockEspEnabled, mouseX, mouseY);
-        if (blockEspExpanded) drawSettingButton(x + 10, y + 45, "Color: " + getEspColorName(), 0xFF0055AA, mouseX, mouseY);
-
-        drawHeaderButton(x, y + 75, "Player ESP: " + (VisualsMod.espEnabled ? "ON" : "OFF"), VisualsMod.espEnabled, mouseX, mouseY);
-        if (espExpanded) {
-            drawSettingButton(x + 10, y + 100, "Players: " + (VisualsMod.espPlayers ? "ON" : "OFF"), 0xFF0055AA, mouseX, mouseY);
-            drawSettingButton(x + 10, y + 125, "Mobs: " + (VisualsMod.espMobs ? "ON" : "OFF"), 0xFF0055AA, mouseX, mouseY);
-        }
-
-        drawHeaderButton(x, y + 155, "Tracers: " + (VisualsMod.tracersEnabled ? "ON" : "OFF"), VisualsMod.tracersEnabled, mouseX, mouseY);
-        if (tracerExpanded) {
-            drawSettingButton(x + 10, y + 180, "Players: " + (VisualsMod.tracersPlayers ? "ON" : "OFF"), 0xFF0055AA, mouseX, mouseY);
-            drawSettingButton(x + 10, y + 205, "Mobs: " + (VisualsMod.tracersMobs ? "ON" : "OFF"), 0xFF0055AA, mouseX, mouseY);
-        }
-        
-        drawHeaderButton(x, y + 240, "FullBright: " + (VisualsMod.fullBrightEnabled ? "ON" : "OFF"), VisualsMod.fullBrightEnabled, mouseX, mouseY);
+    private void drawColumn(int x, int y, int width, String title, int headerColor) {
+        Gui.drawRect(x, y, x + width, y + 280, 0xEE0A0A14);
+        Gui.drawRect(x, y, x + width, y + 15, headerColor);
+        this.fontRenderer.drawStringWithShadow(title, x + 5, y + 4, 0xFFFFFF);
     }
 
-    private void drawHudTab(int x, int y, int mouseX, int mouseY) {
-        drawCenteredString(this.fontRenderer, "HUD Settings", x + 200, y, 0x00BFFF);
-        drawHeaderButton(x, y + 20, "Target HUD: " + (VisualsMod.targetHudEnabled ? "ON" : "OFF"), VisualsMod.targetHudEnabled, mouseX, mouseY);
-    }
-
-    private void drawPlayerTab(int x, int y, int mouseX, int mouseY) {
-        drawCenteredString(this.fontRenderer, "Player Settings", x + 200, y, 0x00BFFF);
-        
-        drawHeaderButton(x, y + 20, "TriggerBot: " + (VisualsMod.triggerBotEnabled ? "ON" : "OFF"), VisualsMod.triggerBotEnabled, mouseX, mouseY);
-        if (triggerBotExpanded) {
-            drawSettingButton(x + 10, y + 45, "Mode: Crit Only", 0xFF0055AA, mouseX, mouseY);
-        }
-
-        drawHeaderButton(x, y + 80, "Velocity: " + (VisualsMod.velocityEnabled ? "ON" : "OFF"), VisualsMod.velocityEnabled, mouseX, mouseY);
-        if (velocityExpanded) {
-            drawSettingButton(x + 10, y + 105, "Horizontal: 0.0", 0xFF0055AA, mouseX, mouseY);
-        }
-
-        drawHeaderButton(x, y + 140, "Auto Armor: " + (VisualsMod.autoArmorEnabled ? "ON" : "OFF"), VisualsMod.autoArmorEnabled, mouseX, mouseY);
-        drawHeaderButton(x, y + 170, "Legit Strafe: " + (VisualsMod.legitStrafeEnabled ? "ON" : "OFF"), VisualsMod.legitStrafeEnabled, mouseX, mouseY);
-    }
-
-    private void drawHeaderButton(int x, int y, String text, boolean enabled, int mouseX, int mouseY) {
-        boolean hovered = mouseX >= x && mouseX <= x + 400 && mouseY >= y && mouseY <= y + 20;
+    private void drawButton(int x, int y, int width, String text, boolean enabled, int mouseX, int mouseY) {
+        boolean hovered = isHovered(mouseX, mouseY, x, y, width, 20);
         int bgColor = enabled ? (hovered ? 0xFF0099FF : 0xFF0055AA) : (hovered ? 0xFF444455 : 0xFF222233);
-        Gui.drawRect(x, y, x + 400, y + 20, bgColor);
+        Gui.drawRect(x, y, x + width, y + 20, bgColor);
         this.fontRenderer.drawStringWithShadow(text, x + 5, y + 6, 0xFFFFFF);
     }
 
-    private void drawSettingButton(int x, int y, String text, int color, int mouseX, int mouseY) {
-        boolean hovered = mouseX >= x && mouseX <= x + 380 && mouseY >= y && mouseY <= y + 20;
+    private void drawSubButton(int x, int y, int width, String text, int mouseX, int mouseY) {
+        boolean hovered = isHovered(mouseX, mouseY, x, y, width, 20);
         int bgColor = hovered ? 0xFF333344 : 0xFF1A1A22;
-        Gui.drawRect(x, y, x + 380, y + 20, bgColor);
-        Gui.drawRect(x, y, x + 380, y + 1, color);
+        Gui.drawRect(x, y, x + width, y + 20, bgColor);
         this.fontRenderer.drawStringWithShadow(text, x + 5, y + 6, 0xAAAAAA);
     }
 
@@ -124,69 +126,69 @@ public class VisualsMenu extends GuiScreen {
         
         int centerX = this.width / 2;
         int centerY = this.height / 2;
-        int menuWidth = 500;
-        int menuHeight = 300;
-        int menuX = centerX - menuWidth / 2;
-        int menuY = centerY - menuHeight / 2;
-        int contentX = menuX + 20;
-        int contentY = menuY + 20;
-        int tabWidth = menuWidth / tabs.length;
+        int startX = centerX - 240;
+        int startY = centerY - 150;
+        int colWidth = 150;
+        int colSpacing = 160;
 
-        for (int i = 0; i < tabs.length; i++) {
-            int tabX = menuX + (i * tabWidth);
-            if (mouseX >= tabX && mouseX <= tabX + tabWidth && mouseY >= menuY - 20 && mouseY <= menuY) {
-                currentTab = i;
-                return;
-            }
+        // --- Клики по колонке RENDER ---
+        int rx = startX + 5;
+        int ry = startY + 20;
+        if (isHovered(mouseX, mouseY, rx, ry, colWidth - 10, 20)) {
+            VisualsMod.blockEspEnabled = !VisualsMod.blockEspEnabled;
+            blockEspExpanded = !blockEspExpanded;
         }
-
-        if (currentTab == 0) {
-            if (isHovered(mouseX, mouseY, contentX, contentY + 20, 400, 20)) {
-                VisualsMod.blockEspEnabled = !VisualsMod.blockEspEnabled;
-                blockEspExpanded = !blockEspExpanded;
-            }
-            if (blockEspExpanded && isHovered(mouseX, mouseY, contentX + 10, contentY + 45, 380, 20)) {
-                VisualsMod.blockEspColorMode++;
-                if (VisualsMod.blockEspColorMode > 4) VisualsMod.blockEspColorMode = 1;
-            }
-
-            if (isHovered(mouseX, mouseY, contentX, contentY + 75, 400, 20)) {
-                VisualsMod.espEnabled = !VisualsMod.espEnabled;
-                espExpanded = !espExpanded;
-            }
-            if (espExpanded) {
-                if (isHovered(mouseX, mouseY, contentX + 10, contentY + 100, 380, 20)) VisualsMod.espPlayers = !VisualsMod.espPlayers;
-                if (isHovered(mouseX, mouseY, contentX + 10, contentY + 125, 380, 20)) VisualsMod.espMobs = !VisualsMod.espMobs;
-            }
-
-            if (isHovered(mouseX, mouseY, contentX, contentY + 155, 400, 20)) {
-                VisualsMod.tracersEnabled = !VisualsMod.tracersEnabled;
-                tracerExpanded = !tracerExpanded;
-            }
-            if (tracerExpanded) {
-                if (isHovered(mouseX, mouseY, contentX + 10, contentY + 180, 380, 20)) VisualsMod.tracersPlayers = !VisualsMod.tracersPlayers;
-                if (isHovered(mouseX, mouseY, contentX + 10, contentY + 205, 380, 20)) VisualsMod.tracersMobs = !VisualsMod.tracersMobs;
-            }
-
-            if (isHovered(mouseX, mouseY, contentX, contentY + 240, 400, 20)) VisualsMod.fullBrightEnabled = !VisualsMod.fullBrightEnabled;
-        } 
-        else if (currentTab == 1) {
-            if (isHovered(mouseX, mouseY, contentX, contentY + 20, 400, 20)) VisualsMod.targetHudEnabled = !VisualsMod.targetHudEnabled;
-        } 
-        else if (currentTab == 2) {
-            if (isHovered(mouseX, mouseY, contentX, contentY + 20, 400, 20)) {
-                VisualsMod.triggerBotEnabled = !VisualsMod.triggerBotEnabled;
-                triggerBotExpanded = !triggerBotExpanded;
-            }
-
-            if (isHovered(mouseX, mouseY, contentX, contentY + 80, 400, 20)) {
-                VisualsMod.velocityEnabled = !VisualsMod.velocityEnabled;
-                velocityExpanded = !velocityExpanded;
-            }
-
-            if (isHovered(mouseX, mouseY, contentX, contentY + 140, 400, 20)) VisualsMod.autoArmorEnabled = !VisualsMod.autoArmorEnabled;
-            if (isHovered(mouseX, mouseY, contentX, contentY + 170, 400, 20)) VisualsMod.legitStrafeEnabled = !VisualsMod.legitStrafeEnabled;
+        if (blockEspExpanded && isHovered(mouseX, mouseY, rx + 5, ry + 25, colWidth - 20, 20)) {
+            VisualsMod.blockEspColorMode++;
+            if (VisualsMod.blockEspColorMode > 4) VisualsMod.blockEspColorMode = 1;
         }
+        ry += (blockEspExpanded ? 50 : 30);
+
+        if (isHovered(mouseX, mouseY, rx, ry, colWidth - 10, 20)) {
+            VisualsMod.espEnabled = !VisualsMod.espEnabled;
+            espExpanded = !espExpanded;
+        }
+        if (espExpanded) {
+            if (isHovered(mouseX, mouseY, rx + 5, ry + 25, colWidth - 20, 20)) VisualsMod.espPlayers = !VisualsMod.espPlayers;
+            if (isHovered(mouseX, mouseY, rx + 5, ry + 50, colWidth - 20, 20)) VisualsMod.espMobs = !VisualsMod.espMobs;
+        }
+        ry += (espExpanded ? 70 : 30);
+
+        if (isHovered(mouseX, mouseY, rx, ry, colWidth - 10, 20)) {
+            VisualsMod.tracersEnabled = !VisualsMod.tracersEnabled;
+            tracerExpanded = !tracerExpanded;
+        }
+        if (tracerExpanded) {
+            if (isHovered(mouseX, mouseY, rx + 5, ry + 25, colWidth - 20, 20)) VisualsMod.tracersPlayers = !VisualsMod.tracersPlayers;
+            if (isHovered(mouseX, mouseY, rx + 5, ry + 50, colWidth - 20, 20)) VisualsMod.tracersMobs = !VisualsMod.tracersMobs;
+        }
+        ry += (tracerExpanded ? 70 : 30);
+        
+        if (isHovered(mouseX, mouseY, rx, ry, colWidth - 10, 20)) VisualsMod.fullBrightEnabled = !VisualsMod.fullBrightEnabled;
+
+        // --- Клики по колонке HUD ---
+        int hx = startX + colSpacing;
+        if (isHovered(mouseX, mouseY, hx + 5, startY + 20, colWidth - 10, 20)) VisualsMod.targetHudEnabled = !VisualsMod.targetHudEnabled;
+
+        // --- Клики по колонке PLAYER ---
+        int px = startX + colSpacing * 2;
+        int py = startY + 20;
+        
+        if (isHovered(mouseX, mouseY, px + 5, py, colWidth - 10, 20)) {
+            VisualsMod.triggerBotEnabled = !VisualsMod.triggerBotEnabled;
+            triggerBotExpanded = !triggerBotExpanded;
+        }
+        py += (triggerBotExpanded ? 50 : 30);
+
+        if (isHovered(mouseX, mouseY, px + 5, py, colWidth - 10, 20)) {
+            VisualsMod.velocityEnabled = !VisualsMod.velocityEnabled;
+            velocityExpanded = !velocityExpanded;
+        }
+        py += (velocityExpanded ? 50 : 30);
+
+        if (isHovered(mouseX, mouseY, px + 5, py, colWidth - 10, 20)) VisualsMod.autoArmorEnabled = !VisualsMod.autoArmorEnabled;
+        py += 30;
+        if (isHovered(mouseX, mouseY, px + 5, py, colWidth - 10, 20)) VisualsMod.legitStrafeEnabled = !VisualsMod.legitStrafeEnabled;
     }
 
     private boolean isHovered(int mouseX, int mouseY, int x, int y, int width, int height) {
@@ -195,4 +197,4 @@ public class VisualsMenu extends GuiScreen {
 
     @Override
     public boolean doesGuiPauseGame() { return false; }
-}
+                          }
