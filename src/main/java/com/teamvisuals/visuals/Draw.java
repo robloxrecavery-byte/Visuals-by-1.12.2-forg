@@ -1,54 +1,55 @@
-package com.teamvisuals;
+package com.teamvisuals.visuals;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
+import net.minecraft.client.renderer.BufferBuilder;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import org.lwjgl.opengl.GL11;
 
-public final class Draw {
-    public static final Identifier LOGO = id("textures/gui/logo.png");
+public class Draw {
 
-    public static Identifier id(String path) { return Identifier.fromNamespaceAndPath("teamvisuals", path); }
+    /** Прямоугольник с закруглёнными углами. color в формате 0xAARRGGBB. */
+    public static void roundRect(float x, float y, float width, float height, float radius, int color) {
+        if (width <= 0 || height <= 0) return;
+        float r = Math.min(radius, Math.min(width, height) / 2f);
+        float x2 = x + width, y2 = y + height;
 
-    /** Закруглённый прямоугольник, color 0xAARRGGBB */
-    public static void round(GuiGraphics g, int x, int y, int w, int h, int radius, int color) {
-        if (w <= 0 || h <= 0) return;
-        int r = Math.min(radius, Math.min(w, h) / 2);
-        g.fill(x, y + r, x + w, y + h - r, color);
-        for (int i = 0; i < r; i++) {
-            double d = r - i - 0.5;
-            int inset = r - (int) Math.round(Math.sqrt(r * r - d * d));
-            g.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
-            g.fill(x + inset, y + h - i - 1, x + w - inset, y + h - i, color);
+        GlStateManager.enableBlend();
+        GlStateManager.disableTexture2D();
+        GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+        GlStateManager.color(Settings.red(color), Settings.green(color), Settings.blue(color), ((color >>> 24) & 0xFF) / 255f);
+
+        Tessellator tessellator = Tessellator.getInstance();
+        BufferBuilder buf = tessellator.getBuffer();
+        buf.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION);
+        corner(buf, x + r, y2 - r, r, 180);  // нижний левый
+        corner(buf, x2 - r, y2 - r, r, 90);  // нижний правый
+        corner(buf, x2 - r, y + r, r, 360);  // верхний правый
+        corner(buf, x + r, y + r, r, 270);   // верхний левый
+        tessellator.draw();
+
+        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
+        GlStateManager.enableTexture2D();
+        GlStateManager.disableBlend();
+    }
+
+    /** Фон элементов HUD: "стекло" или обычный, цвет настраивается. */
+    public static void hudPanel(float x, float y, float width, float height, float radius) {
+        int color = Settings.color("hudColor");
+        int alpha = (Settings.get("hudAlpha") * 255 / 100) << 24;
+        if (Settings.on("hudGlass")) {
+            roundRect(x - 0.7f, y - 0.7f, width + 1.4f, height + 1.4f, radius + 0.7f, 0x38FFFFFF); // кромка
+            roundRect(x, y, width, height, radius, alpha | color);
+            roundRect(x + radius, y, width - radius * 2, 0.8f, 0.4f, 0xA0FFFFFF); // блик
+        } else {
+            roundRect(x, y, width, height, radius, alpha | color);
         }
     }
 
-    /** Фон HUD: общий цвет, прозрачность и стекло */
-    public static void panel(GuiGraphics g, int x, int y, int w, int h) {
-        int alpha = (Config.get("hudAlpha") * 255 / 100) << 24;
-        if (Config.on("hudGlass")) round(g, x - 1, y - 1, w + 2, h + 2, 7, 0x38FFFFFF);
-        round(g, x, y, w, h, 6, alpha | Config.color("hudColor"));
-        if (Config.on("hudGlass")) g.fill(x + 6, y, x + w - 6, y + 1, 0xA0FFFFFF);
-    }
-
-    public static void text(GuiGraphics g, String s, int x, int y, int color) {
-        g.drawString(Minecraft.getInstance().font, s, x, y, color, true);
-    }
-
-    public static void center(GuiGraphics g, String s, int x, int y, int color) {
-        text(g, s, x - Minecraft.getInstance().font.width(s) / 2, y, color);
-    }
-
-    /** Надпись, где каждая буква своего оттенка */
-    public static void gradient(GuiGraphics g, String s, int x, int y, double shift) {
-        for (int i = 0; i < s.length(); i++) {
-            String letter = "§l" + s.charAt(i);
-            text(g, letter, x, y, Config.wave("accentColor", i * 0.3 + shift));
-            x += Minecraft.getInstance().font.width(letter);
+    private static void corner(BufferBuilder buf, float cx, float cy, float r, int startAngle) {
+        for (int i = 0; i <= 90; i += 15) {
+            double a = Math.toRadians(startAngle - i);
+            buf.pos(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0).endVertex();
         }
-    }
-
-    public static void image(GuiGraphics g, Identifier texture, int x, int y, int w, int h) {
-        g.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 0, w, h, w, h);
     }
 }

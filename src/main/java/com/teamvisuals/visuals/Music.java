@@ -1,36 +1,52 @@
-package com.teamvisuals;
+package com.teamvisuals.visuals;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.resources.Identifier;
-import net.minecraft.sounds.SoundEvent;
-import org.lwjgl.openal.AL10;
-import org.lwjgl.openal.AL11;
-import org.lwjgl.stb.STBVorbis;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.libc.LibCStdlib;
+import net.minecraft.client.audio.ISound;
+import net.minecraft.client.audio.PositionedSound;
+import net.minecraft.client.audio.SoundManager;
+import net.minecraft.init.SoundEvents;
+import net.minecraft.util.SoundCategory;
+import net.minecraft.util.SoundEvent;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraftforge.fml.common.Loader;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import paulscode.sound.SoundSystem;
+import paulscode.sound.SoundSystemConfig;
 
 import java.io.File;
-import java.nio.IntBuffer;
-import java.nio.ShortBuffer;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
-/** Свои .ogg из папки teamvisuals_music (OGG Vorbis). */
-public final class Music {
-    private static File[] files = new File[0];
+/** Плеер: свои .ogg из папки teamvisuals_music, а если она пустая - пластинки Minecraft. */
+public class Music {
+
+    private static final String[] RECORDS = {"13", "Cat", "Blocks", "Chirp", "Far", "Mall", "Mellohi", "Stal", "Strad", "Ward", "Wait"};
+    private static final int[] SECONDS = {178, 185, 345, 185, 174, 197, 96, 150, 188, 251, 238};
+
+    private static final List<File> files = new ArrayList<>();
     private static long scanned;
-    private static int source, buffer;
-    private static double length;
-    private static volatile Decoded ready;
-    private static volatile boolean loading;
-    private static volatile String error;
 
-    private record Decoded(ShortBuffer data, int channels, int rate) { }
+    private static Track record;          // играет пластинка
+    private static String source;         // играет свой файл
+    private static SoundSystem system;
+    private static int counter;
+    private static double position, length; // секунды
+    private static long lastTime, started;
+
+    private static class Track extends PositionedSound {
+        Track(SoundEvent sound, float vol, float speed) {
+            super(sound, SoundCategory.RECORDS);
+            this.volume = vol;
+            this.pitch = speed;
+            this.attenuationType = ISound.AttenuationType.NONE;
+        }
+    }
 
     public static File folder() {
-        File dir = FabricLoader.getInstance().getGameDir().resolve("teamvisuals_music").toFile();
+        File dir = new File(Loader.instance().getConfigDir().getParentFile(), "teamvisuals_music");
         if (!dir.exists()) dir.mkdirs();
         return dir;
     }
@@ -38,123 +54,144 @@ public final class Music {
     private static void scan() {
         if (System.currentTimeMillis() - scanned < 3000) return;
         scanned = System.currentTimeMillis();
-        File[] found = folder().listFiles((d, n) -> n.toLowerCase().endsWith(".ogg"));
-        files = found == null ? new File[0] : found;
-        Arrays.sort(files);
+        files.clear();
+        File[] found = folder().listFiles((dir, name) -> name.toLowerCase().endsWith(".ogg"));
+        if (found == null) return;
+        Arrays.sort(found);
+        files.addAll(Arrays.asList(found));
     }
 
-    public static String name(int offset) {
+    private static int count() {
         scan();
-        if (files.length == 0) return RECORDS[Math.floorMod(Config.get("track") + offset, RECORDS.length)];
-        String name = files[Math.floorMod(Config.get("track") + offset, files.length)].getName();
+        return files.isEmpty() ? RECORDS.length : files.size();
+    }
+
+    private static int index() { return Math.floorMod(Settings.get("track"), count()); }
+
+    /** Название песни: 0 - текущая, -1 - предыдущая, 1 - следующая */
+    public static String name(int offset) {
+        int i = Math.floorMod(index() + offset, count());
+        if (files.isEmpty()) return RECORDS[i];
+        String name = files.get(i).getName();
         name = name.substring(0, name.length() - 4);
         return name.length() > 14 ? name.substring(0, 13) + "." : name;
     }
 
-    public static boolean playing() { return source != 0 || record != null; }
-
-    private static final String[] RECORDS = {"13", "cat", "blocks", "chirp", "far", "mall", "mellohi", "stal", "strad", "ward", "wait"};
-    private static final int[] SECONDS = {178, 185, 345, 185, 174, 197, 96, 150, 188, 251, 238};
-    private static SoundInstance record;
-    private static long recordStart;
-
-    private static int count() { return files.length == 0 ? RECORDS.length : files.length; }
-
-    private static void playRecord() {
-        int i = Math.floorMod(Config.get("track"), RECORDS.length);
-        SoundEvent sound = SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace("music_disc." + RECORDS[i]));
-        record = SimpleSoundInstance.forUI(sound, Config.get("musicSpeed") / 100f, Config.get("musicVolume") / 100f);
-        recordStart = System.currentTimeMillis();
-        Minecraft.getInstance().getSoundManager().play(record);
-    }
+    public static boolean playing() { return record != null || source != null; }
 
     public static void stop() {
-        if (record != null) {
-            Minecraft.getInstance().getSoundManager().stop(record);
-            record = null;
+        if (record != null) Minecraft.getMinecraft().getSoundHandler().stopSound(record);
+        if (source != null && system != null) {
+            system.stop(source);
+            system.removeSource(source);
         }
-        if (source != 0) {
-            AL10.alSourceStop(source);
-            AL10.alDeleteSources(source);
-            AL10.alDeleteBuffers(buffer);
-            source = 0;
-        }
-    }
-
-    public static void toggle() {
-        if (playing()) stop();
-        else play();
-    }
-
-    public static void skip(int direction) {
-        scan();
-        Config.set("track", Math.floorMod(Config.get("track") + direction, count()));
-        play();
+        record = null;
+        source = null;
+        position = 0;
     }
 
     public static void play() {
         stop();
         scanned = 0;
-        scan();
-        if (files.length == 0) { // своих файлов нет - играют пластинки из игры
-            playRecord();
+        int i = index();
+        float volume = Settings.get("musicVolume") / 100f, speed = Settings.get("musicSpeed") / 100f;
+        started = lastTime = System.currentTimeMillis();
+
+        if (files.isEmpty()) {
+            SoundEvent[] all = {SoundEvents.RECORD_13, SoundEvents.RECORD_CAT, SoundEvents.RECORD_BLOCKS, SoundEvents.RECORD_CHIRP,
+                    SoundEvents.RECORD_FAR, SoundEvents.RECORD_MALL, SoundEvents.RECORD_MELLOHI, SoundEvents.RECORD_STAL,
+                    SoundEvents.RECORD_STRAD, SoundEvents.RECORD_WARD, SoundEvents.RECORD_WAIT};
+            length = SECONDS[i];
+            record = new Track(all[i], volume, speed);
+            Minecraft.getMinecraft().getSoundHandler().playSound(record);
             return;
         }
-        if (loading) return;
-        File file = files[Math.floorMod(Config.get("track"), files.length)];
-        loading = true;
-        // большой файл читаем в отдельном потоке, чтобы игра не зависала
-        new Thread(() -> {
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                IntBuffer channels = stack.mallocInt(1), rate = stack.mallocInt(1);
-                ShortBuffer data = STBVorbis.stb_vorbis_decode_filename(file.getAbsolutePath(), channels, rate);
-                if (data == null) error = file.getName() + ": это не OGG Vorbis";
-                else ready = new Decoded(data, channels.get(0), rate.get(0));
-            } finally {
-                loading = false;
+
+        File file = files.get(i);
+        length = OggInfo.seconds(file);
+        if (length <= 0) {
+            message(file.getName() + ": это не OGG Vorbis, переконвертируй файл");
+            return;
+        }
+        try {
+            system = soundSystem();
+            if (system == null) {
+                message("Звук игры ещё не запущен");
+                return;
             }
-        }, "TeamVisuals-music").start();
+            source = "teamvisuals_" + (counter++);
+            system.newStreamingSource(true, source, file.toURI().toURL(), "music.ogg", false,
+                    0, 0, 0, SoundSystemConfig.ATTENUATION_NONE, 0);
+            system.setVolume(source, volume);
+            system.setPitch(source, speed);
+            system.play(source);
+        } catch (Exception e) {
+            source = null;
+            message("Не удалось включить " + file.getName());
+        }
     }
 
+    public static void skip(int direction) {
+        Settings.set("track", Math.floorMod(index() + direction, count()));
+        play();
+    }
+
+    /** Применить новую громкость и скорость */
     public static void apply() {
-        if (source == 0) return;
-        AL10.alSourcef(source, AL10.AL_GAIN, Config.get("musicVolume") / 100f);
-        AL10.alSourcef(source, AL10.AL_PITCH, Config.get("musicSpeed") / 100f);
-    }
-
-    public static void tick() {
-        if (error != null) {
-            TeamVisuals.say(error);
-            error = null;
-        }
-        // пластинка доиграла - включаем следующую
-        if (record != null && System.currentTimeMillis() - recordStart > 2000 && !Minecraft.getInstance().getSoundManager().isActive(record)) {
-            skip(1);
-        }
-        Decoded d = ready;
-        if (d != null) {
-            ready = null;
-            stop();
-            buffer = AL10.alGenBuffers();
-            AL10.alBufferData(buffer, d.channels == 1 ? AL10.AL_FORMAT_MONO16 : AL10.AL_FORMAT_STEREO16, d.data, d.rate);
-            length = d.data.limit() / (double) d.channels / d.rate;
-            LibCStdlib.free(d.data);
-            source = AL10.alGenSources();
-            AL10.alSourcei(source, AL10.AL_BUFFER, buffer);
-            AL10.alSourcei(source, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
-            apply();
-            AL10.alSourcePlay(source);
-        } else if (source != 0 && AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE) == AL10.AL_STOPPED) {
-            skip(1);
+        if (source != null) {
+            system.setVolume(source, Settings.get("musicVolume") / 100f);
+            system.setPitch(source, Settings.get("musicSpeed") / 100f);
+        } else if (record != null) {
+            play(); // пластинку приходится начинать заново
         }
     }
 
+    /** Доля проигранного 0..1 */
     public static float progress() {
-        if (record != null) {
-            double seconds = (System.currentTimeMillis() - recordStart) / 1000.0 * Config.get("musicSpeed") / 100.0;
-            return (float) Math.min(1.0, seconds / SECONDS[Math.floorMod(Config.get("track"), SECONDS.length)]);
+        return playing() && length > 0 ? (float) Math.min(1.0, position / length) : 0;
+    }
+
+    @SubscribeEvent
+    public void onTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !playing()) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.world == null || mc.player == null) {
+            stop();
+            return;
         }
-        if (source == 0 || length <= 0) return 0;
-        return (float) Math.min(1.0, AL10.alGetSourcef(source, AL11.AL_SEC_OFFSET) / length);
+        long now = System.currentTimeMillis();
+        position += (now - lastTime) / 1000.0 * Settings.get("musicSpeed") / 100.0;
+        lastTime = now;
+
+        boolean ended = position >= length + 1;
+        if (source != null) {
+            // звук держим рядом с игроком, чтобы он не уезжал в одно ухо
+            system.setPosition(source, (float) mc.player.posX, (float) mc.player.posY, (float) mc.player.posZ);
+            if (now - started > 2000 && !system.playing(source)) ended = true;
+        }
+        if (!ended) return;
+        if (now - started > 4000) skip(1); // следующая песня
+        else stop();
+    }
+
+    // Звуковая система игры скрыта, ищем поля по типу
+    private static SoundSystem soundSystem() throws IllegalAccessException {
+        Object manager = find(Minecraft.getMinecraft().getSoundHandler(), SoundManager.class);
+        return manager == null ? null : (SoundSystem) find(manager, SoundSystem.class);
+    }
+
+    private static Object find(Object owner, Class<?> type) throws IllegalAccessException {
+        for (Field field : owner.getClass().getDeclaredFields()) {
+            if (type.isAssignableFrom(field.getType())) {
+                field.setAccessible(true);
+                return field.get(owner);
+            }
+        }
+        return null;
+    }
+
+    private static void message(String text) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.player != null) mc.player.sendMessage(new TextComponentString("[Music] " + text));
     }
 }
